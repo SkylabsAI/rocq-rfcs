@@ -96,12 +96,12 @@ Module Type COMPONENT.
 End COMPONENT.
 ```
 
-To implement this interface, one must (1) copy definitions (`model`
+To implement this interface in current Coq, one must (1) copy definitions (`model`
 and `component_copy_ctor_spec`) or (2) factor the interface into multiple module types.
 
-## (1) Copy Definitions
+### Copy Definitions
 
-Copy--pasting definitions works, but is unworkable for code maintenance:
+Copy--pasting definitions works, but isn't ideal for code maintenance:
 ```
 Module Component <: COMPONENT. (*Alternatively, opaque ascription `Component : COMPONENT`*)
   (*Copy the record*)
@@ -121,7 +121,7 @@ Module Component <: COMPONENT. (*Alternatively, opaque ascription `Component : C
 End COMPONENT.
 ```
 
-## (2) Factor Multiple Module Types
+### Factor Multiple Module Types
 
 Alternatively, one can factor the interface into multiple module types:
 
@@ -130,9 +130,8 @@ Alternatively, one can factor the interface into multiple module types:
 3. Module type `OVERALL`, corresponding to `COMPONENT` above.
 
 ```
-Record model : Type := { ... }.
-
 Module Type PREDS.
+  Record model : Type := { ... }.
   Parameter R : forall `{Σ : cpp_logic} {σ : genv} (q : Qp) (m : model), Rep.
   Declare Instance R_FracSplittable `{Σ : cpp_logic} {σ : genv} : FracSplittable_1 R.
 End PREDS.
@@ -159,8 +158,6 @@ Module Overall <: OVERALL.
   Include DEFINITIONS.
 End Overall.
 ```
-(Notice that `Record model : Type := { ... }` was moved outside the module type, a point
-I return to below when I discuss generative functors.)
 
 ## `Use`ing
 
@@ -222,7 +219,7 @@ derived from the same `Inductive Expr ...`.
 ### `Use`ing
 
 `Use` doesn't solve the problem of generative vs. applicative functors. But it does
-make the above pattern possible to write:
+enable the pattern to be refactored as:
 ```
 Module Type LANG.
   Parameter BIT_WIDTH : nat.
@@ -237,14 +234,14 @@ Module Type DERIVED1.
   Use expr from LANG.
 
   Definition double (e : expr) := Plus e e.
-End DERIVED1.
+End DERIVED1. (*`double` is exported with "holes" for `BIT_WIDTH`, `expr` and `plus`.*)
 
 Module Type DERIVED2.
   Parameter BIT_WIDTH : nat.
   Use expr from LANG.
 
   Definition triple (e : expr) := Plus (Plus e e) e.
-End DERIVED1.
+End DERIVED1. (*`triple` is exported with "holes" for `BIT_WIDTH`, `expr` and `plus`.*)
 
 Module Derived3 (Import P : PARAMS).
   Use expr from LANG.
@@ -253,6 +250,8 @@ Module Derived3 (Import P : PARAMS).
   Definition pentuple (e : expr) := Plus (double e) (triple e).
 End Derived3.
 ```
+`DERIVED1` and `DERIVED2` are now module types rather than module functors. They make
+sense independently so could be separated in distinct files if desired.
 
 # Detailed design
 
@@ -267,5 +266,11 @@ Is the proposed change affecting any other component of the system? How?
 Yes, do the related works.  What do other systems do?
 
 # Unresolved questions
+
+* Related issue: https://github.com/coq/coq/issues/8317
+
+* Related Coq-Club discussions:
+  * https://sympa.inria.fr/sympa/arc/coq-club/2018-08/msg00035.html
+  * https://sympa.inria.fr/sympa/arc/coq-club/2017-10/msg00036.html
 
 Questions about the design that could not find an answer.
