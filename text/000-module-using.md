@@ -15,7 +15,7 @@ definition time rather than at module close time -- that definitions implementin
 parameters/axioms of a module type interface have the correct types.
 
 It additionally proposes a `type_of` mechanism to avoid re-stating the types
-of axioms in a module type interface.
+of axioms when implementing an interface.
 
 Each of the proposed features -- `Use`, `Provide`, and `type_of` -- is independently
 useful and could be independently considered for inclusion.
