@@ -119,6 +119,7 @@ Module Component <: COMPONENT. (*Alternatively, opaque ascription `Component : C
       \prepost other |-> R q m
       \post this |-> R 1 m.
 End COMPONENT.
+```
 
 ## (2) Factor Multiple Module Types
 
