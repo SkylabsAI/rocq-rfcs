@@ -215,9 +215,44 @@ Module DerivedDefinitions3 (P : PARAMS).
     The term "e" has type "D1.E.expr" while it is expected to have type "D2.E.expr".*)
 End DerivedDefinitions3.
 ```
-The problem is that, because Coq functors are generative rather than applicative,
-the type `D1.E.expr` is different from the type `D2.E.expr`, even though both types are
-derived from the same `Inductive Expr ...` defined in `Module Expr`.
+Because Coq functors are generative rather than applicative,
+the type `D1.E.expr` differs from `D2.E.expr`, even though both types are
+derived from the same `Inductive Expr ...`.
+
+### `Use`ing
+
+`Use` doesn't solve the problem of generative vs. applicative functors. But it does
+make the above pattern possible to write:
+```
+Module Type LANG.
+  Parameter BIT_WIDTH : nat.
+
+  Inductive expr : Prop :=
+  | Val (_ : fin BIT_WIDTH)
+  | Plus (_ _ : expr).
+End LANG.
+
+Module Type DERIVED1.
+  Parameter BIT_WIDTH : nat.
+  Use expr from LANG.
+
+  Definition double (e : expr) := Plus e e.
+End DERIVED1.
+
+Module Type DERIVED2.
+  Parameter BIT_WIDTH : nat.
+  Use expr from LANG.
+
+  Definition triple (e : expr) := Plus (Plus e e) e.
+End DERIVED1.
+
+Module Derived3 (Import P : PARAMS).
+  Use expr from LANG.
+  Use double from DERIVED1. (*Close `double` by `Derived3.expr`*)
+  Use triple from DERIVED2. (*Close `triple` by `Derived3.expr`*)
+  Definition pentuple (e : expr) := Plus (double e) (triple e).
+End Derived3.
+```
 
 # Detailed design
 
