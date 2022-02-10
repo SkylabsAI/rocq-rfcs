@@ -97,10 +97,6 @@ End COMPONENT.
 To implement this interface in current Coq, one must (1) copy definitions (`model`
 and `component_copy_ctor_spec`) or (2) factor the interface into multiple module types.
 
-[SIDE NOTE: Including the definition `component_copy_ctor_spec` in the `Module Type` is useful;
-it lets a client parameterize over the entire interface (including the parametric
-definitions) with a single functor: `Module Client (Import Component : COMPONENT). ... End Client`.]
-
 ### Copy Definitions
 
 Copy--pasting definitions works, but isn't ideal for code maintenance:
