@@ -7,8 +7,7 @@
 # Summary
 
 This CEP proposes an extension to the Coq module system to support `Use`ing
-terms (constands, inductives) defined in `Module Type`s within the `Module`s
-implementing those types.
+terms (constands, inductives) defined in `Module Type`s.
 
 It additionally proposes the `Provide` command, which eagerly checks -- at
 definition time rather than at module close time -- that definitions implementing
