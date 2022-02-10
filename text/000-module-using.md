@@ -18,7 +18,7 @@ It additionally proposes a `type_of` mechanism to avoid re-stating the types
 of axioms when implementing an interface.
 
 Each of the proposed features -- `Use`, `Provide`, and `type_of` -- is independently
-useful and could be independently considered for inclusion.
+useful and could be independently adopted.
 
 Concretely:
 ```
