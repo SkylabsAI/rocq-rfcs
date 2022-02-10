@@ -234,14 +234,14 @@ Module Type DERIVED1.
   Use expr from LANG.
 
   Definition double (e : expr) := Plus e e.
-End DERIVED1. (*`double` is exported with "holes" for `BIT_WIDTH`, `expr` and `plus`.*)
+End DERIVED1. (*`double` is exported with "holes" for `BIT_WIDTH`, `expr` and `Plus`.*)
 
 Module Type DERIVED2.
   Parameter BIT_WIDTH : nat.
   Use expr from LANG.
 
   Definition triple (e : expr) := Plus (Plus e e) e.
-End DERIVED1. (*`triple` is exported with "holes" for `BIT_WIDTH`, `expr` and `plus`.*)
+End DERIVED1. (*`triple` is exported with "holes" for `BIT_WIDTH`, `expr` and `Plus`.*)
 
 Module Derived3 (Import P : PARAMS).
   Use expr from LANG.
