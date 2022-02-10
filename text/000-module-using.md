@@ -7,16 +7,16 @@
 # Summary
 
 This CEP proposes an extension to the Coq module system to support `Use`ing
-terms (constands, inductives) defined in `Module Type`s.
+terms (constants, inductives) defined in `Module Type`s.
 
 It additionally proposes the `Provide` command, which eagerly checks -- at
 definition time rather than at module close time -- that definitions implementing
 parameters/axioms of a module type interface have the correct types.
 
-It additionally proposes a `type_of` mechanism to avoid re-stating the types
+It additionally proposes a `Prove` mechanism to avoid re-stating the types
 of axioms when implementing an interface.
 
-Each of the proposed features -- `Use`, `Provide`, and `type_of` -- is independently
+Each of the proposed features -- `Use`, `Provide`, and `Prove` -- is independently
 useful and could be independently adopted.
 
 Concretely:
@@ -35,7 +35,7 @@ Module Implementation : INTERFACE.
   Use x.
   Use y from INTERFACE. (*Specify the Module Type to disambiguate, if necessary.*)
 
-  Lemma N_S : type_of "N_S".
+  Prove N_S. (*Opens `Lemma N_S : N = S + 1`.*)
   Proof. reflexivity. Qed.
 End Implementation.
 ```
@@ -66,7 +66,7 @@ Module Implementation : INTERFACE.
 
   Use y from INTERFACE.
 
-  Lemma N_S : type_of "N_S".
+  Prove N_S.
   Proof. reflexivity. Qed.
 End Implementation.
 ```
@@ -134,7 +134,7 @@ Module Type PREDS.
   Declare Instance R_FracSplittable `{Σ : cpp_logic} {σ : genv} : FracSplittable_1 R.
 End PREDS.
 
-Module Type DEFINITIONS.
+Module Type DEFINITIONS (Import P : PREDS).
   Definition component_copy_ctor_spec `{Σ : cpp_logic} `{component.module ⊧ σ} := [CHECK]
     SPECIFY (mangled "Component(const Component&)") $ fun this =>
       \arg{other} "other" other
@@ -241,7 +241,7 @@ Module Type DERIVED2.
   Definition triple (e : expr) := Plus (Plus e e) e.
 End DERIVED1. (*`triple` is exported with "holes" for `BIT_WIDTH`, `expr` and `Plus`.*)
 
-Module Derived3 (Import P : PARAMS).
+Module Derived3 (Import L : LANG).
   Use expr from LANG.
   Use double from DERIVED1. (*Close `double` by `Derived3.expr`*)
   Use triple from DERIVED2. (*Close `triple` by `Derived3.expr`*)
