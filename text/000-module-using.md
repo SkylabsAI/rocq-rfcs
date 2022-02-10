@@ -95,9 +95,12 @@ Module Type COMPONENT.
       \post this |-> R 1 m.
 End COMPONENT.
 ```
-
 To implement this interface in current Coq, one must (1) copy definitions (`model`
 and `component_copy_ctor_spec`) or (2) factor the interface into multiple module types.
+
+[SIDE NOTE: Including the definition `component_copy_ctor_spec` in the `Module Type` is useful;
+it lets a client parameterize over the entire interface (including the parametric
+definitions) with a single functor: `Module Client (Import Component : COMPONENT). ... End Client`.]
 
 ### Copy Definitions
 
@@ -257,6 +260,10 @@ sense independently so could be separated in distinct files if desired.
 
 Explain how the problem is solved by the CEP, provide a mock up, examples.
 
+TODO: Detailed design.
+
+TODO: Address some of Jason's examples from https://github.com/coq/coq/issues/8317.
+
 # Drawbacks
 
 Is the proposed change affecting any other component of the system? How?
@@ -272,5 +279,8 @@ Yes, do the related works.  What do other systems do?
 * Related Coq-Club discussions:
   * https://sympa.inria.fr/sympa/arc/coq-club/2018-08/msg00035.html
   * https://sympa.inria.fr/sympa/arc/coq-club/2017-10/msg00036.html
+
+* Other discussion:
+  * https://github.com/mit-plv/bedrock2/commit/20d5fac26f#r29468057
 
 Questions about the design that could not find an answer.
