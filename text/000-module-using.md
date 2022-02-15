@@ -286,11 +286,11 @@ that appeared lexically before `id` in `ModuleTypeName`; substitute for these ho
 the definitions/parameters with those names from the module currently being defined (`ModuleName`).
 Fail if definitions are missing.
 
-1a. `Use` (id)+ `From` ModuleTypeName
+1 (a). `Use` (id)+ `From` ModuleTypeName
 
 Like `Use` (id)+, but include the definitions from the explicit module type `ModuleTypeName`.
 
-1b. `Use` `All` `From` ModuleTypeName
+1 (b). `Use` `All` `From` ModuleTypeName
 
 `Use` all the definitions (inductives/records and terms with bodies but not axioms) from `ModuleTypeName`.
 
