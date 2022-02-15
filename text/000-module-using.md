@@ -321,7 +321,43 @@ Like `Prove`, but open an instance proof instead of a lemma.
 
 # Related discussions
 
-* Related issue: https://github.com/coq/coq/issues/8317
+In this related issue: https://github.com/coq/coq/issues/8317, Jason Gross asks about the behavior
+of a `Use-like feature in the context of multiple module type ascriptions:
+```
+Definition mynat := nat.
+Module Type MOD1.
+  Definition t := nat.
+End MOD1.
+
+Module Type MOD2.
+  Definition t := mynat.
+End MOD2.
+
+Module Mod1 <: MOD1 <: MOD2.
+  Use t.
+End Mod1.
+Print Mod1.t. (* nat, or mynat? *)
+```
+(I've updated his example slightly to use the `Use` syntax proposed in this CEP.)
+
+The `Use t` declaration is ambiguous. I propose that it should fail above, such that users
+are instead required to disambiguate:
+
+```
+Module Mod1 <: MOD1 <: MOD2.
+  Use t From MOD1.
+End Mod1.
+Print Mod1.t. (* nat *)
+```
+
+from
+
+```
+Module Mod1 <: MOD1 <: MOD2.
+  Use t From MOD2.
+End Mod1.
+Print Mod1.t. (* mynat *)
+```
 
 * Related Coq-Club discussions:
   * https://sympa.inria.fr/sympa/arc/coq-club/2018-08/msg00035.html
