@@ -121,6 +121,15 @@ Module Component <: COMPONENT. (*Alternatively, opaque ascription `Component : C
 
   Definition R q m := ...
 
+  (*Copy the statements of the properties*)
+  Lemma R_Prop1 q m : Property1 (R q m).
+  Proof. ... Qed.
+  Lemma R_Prop1 q m : Property1 (R q m).
+  Proof. ... Qed.
+  ...
+  Lemma R_PropN q m : Property1 (R q m).
+  Proof. ... Qed.
+
   (*Copy the definitions*)
   Definition method_spec1 := ...
   Definition method_spec2 := ...
