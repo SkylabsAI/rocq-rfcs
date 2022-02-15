@@ -1,6 +1,6 @@
 - Title: Incremental `Include`
 
-- Drivers: Gordon Stewart (gordon@bedrocksystems.com)
+- Drivers: Gordon Stewart (gordon@bedrocksystems.com) and Gregory Malecha (gregory@bedrocksystems.com)
 
 ----
 
