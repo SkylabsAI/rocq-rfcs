@@ -174,6 +174,7 @@ Module Overall <: OVERALL.
   Include DEFINITIONS.
 End Overall.
 ```
+The extra bureaucratic overhead of the three separate module types is less than ideal.
 
 ## `Use`ing
 
