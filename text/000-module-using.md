@@ -286,11 +286,11 @@ that appeared lexically before `id` in `ModuleTypeName`; substitute for these ho
 the definitions/parameters with those names from the module currently being defined (`ModuleName`).
 Fail if definitions are missing.
 
-&nbsp;&nbsp;1a. `Use` (id)+ `From` ModuleTypeName
+&nbsp;&nbsp;&nbsp;1a. `Use` (id)+ `From` ModuleTypeName
 
 Like `Use` (id)+, but include the definitions from the explicit module type `ModuleTypeName`.
 
-&nbsp;&nbsp;1b. `Use` `All` `From` ModuleTypeName
+&nbsp;&nbsp;&nbsp;1b. `Use` `All` `From` ModuleTypeName
 
 `Use` all the definitions (inductives/records and terms with bodies but not axioms) from `ModuleTypeName`.
 
@@ -299,6 +299,16 @@ Like `Use` (id)+, but include the definitions from the explicit module type `Mod
 In the context of a module implementation `ModuleName : ModuleTypeName`,
 define `x : ty := body` but additionally check that `ty` unifies with the type assigned to `x`
 by `ModuleTypeName`, raising an error if not.
+
+3. `Prove` id.
+
+In the context of a module implementation `ModuleName : ModuleTypeName`,
+open `Lemma id : type-of-id`, where `type-of-id` is the type assigned to axiom/parameter `id`
+in `ModuleTypeName`.
+
+&nbsp;&nbsp;&nbsp;3a. `Prove` `Instance` id.
+
+Like `Prove`, but open an instance declaration instead of a lemma.
 
 # Related discussions
 
