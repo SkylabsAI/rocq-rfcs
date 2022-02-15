@@ -1,4 +1,4 @@
-- Title: Module Using
+- Title: Incremental `Include`
 
 - Drivers: Gordon Stewart (gordon@bedrocksystems.com)
 
@@ -6,8 +6,9 @@
 
 # Summary
 
-This CEP proposes an extension to the Coq module system to support `Use`ing
-terms (constants, inductives) defined in `Module Type`s.
+This CEP proposes an extension to the Coq module system to support incremental `Include`s of
+terms (constants, inductives) defined in `Module Type`s, with concrete syntax `Use x`,
+`Use x From MODULE_TYPE`, and `Use All From MODULE_TYPE`.
 
 It additionally proposes the `Provide` command, which eagerly checks -- at
 definition time rather than at module close time -- that definitions implementing
@@ -23,38 +24,50 @@ Concretely:
 ```
 Module Type INTERFACE.
   Axiom N : nat.
+  Definition n := N + 1.
+
   Axiom S : nat.
-  Axiom N_S : N = S + 1.
-  Definition x := N + S.
+  Definition s := S + 1.
+
+  Axiom N_S : n = S + 1.
+
+  Definition x := N + s.
   Definition y := S + x.
 End INTERFACE.
 
 Module Implementation : INTERFACE.
-  Provide Definition N := 2.
-  Provide Definition S := 1.
+  Provide Definition N := 0.
+  Use n.
+
+  Provide Definition S := 0.
+  Use s.
+
+  Prove N_S. (*Opens `Lemma N_S : n = S + 1`.*)
+  Proof. reflexivity. Qed.
+
   Use x.
   Use y from INTERFACE. (*Specify the Module Type to disambiguate, if necessary.*)
-
-  Prove N_S. (*Opens `Lemma N_S : N = S + 1`.*)
-  Proof. reflexivity. Qed.
 End Implementation.
 ```
 
-The following `Implementation'` illustrates some failure scenarios:
+The following `ImplementationFail` illustrates some failure scenarios:
 ```
-Module Implementation : INTERFACE.
+Module ImplementationFail : INTERFACE.
   (*1. `Provide` eagerly checks that types match.*)
   Fail Provide Definition N := false.
 
-  Provide Definition N := 2.
+  Provide Definition N := 0.
 
   (*2. You can't `Provide` a name not in the interface.*)
   Fail Provide Definition Q := 3.
 
-  (*3a. You can't use a definition until its dependencies (here `N` and `S`) have been resolved.*)
+  (*3a. You can't use a definition until its dependencies (here `N` and `s`) have been resolved.*)
   Fail Use x.
 
-  Provide Definition S := 1.
+  Provide Definition S := 0.
+
+  Prove N_S.
+  Proof. reflexivity. Qed.
 
   (*3b. You can't use a definition until its dependencies have been resolved (*`x` has not yet been defined).*)
   Fail Use y.
@@ -62,40 +75,41 @@ Module Implementation : INTERFACE.
   Use x.
 
   (*4. You can't `Use` a definition that's not defined in `INTERFACE`.*)
-  Use z.
+  Fail Use z.
 
   Use y from INTERFACE.
-
-  Prove N_S.
-  Proof. reflexivity. Qed.
-End Implementation.
+End ImplementationFail.
 ```
 
 # Motivation
 
-The point of `Use` is to avoid code duplication.
+The point of `Use` and `Prove` is to avoid code duplication.
 
-Consider an interface to a verified C++ component (class):
+Consider an interface to a verified component (in C++, this might be a verified class).
 ```
 Module Type COMPONENT.
   (*The Coq model of the component*)
   Record model : Type := { ... }.
 
   (*The component's representation predicate (`Qp` is a positive rational fraction)*)
-  Parameter R : forall `{Σ : cpp_logic} {σ : genv} (q : Qp) (m : model), Rep.
-  Declare Instance R_FracSplittable `{Σ : cpp_logic} {σ : genv} : FracSplittable_1 R.
+  Parameter R : forall (q : Qp) (m : model), Rep.
+  (*Properties of the representation predicate*)
+  Declare Instance R_Prop1 q m : Property1 (R q m).
+  Declare Instance R_Prop2 q m : Property2 (R q m).
+  ...
+  Declare Instance R_PropN q m : PropertyN (R q m).
 
-  (*The specification of one of the component's methods (copy constructor)*)
-  Definition component_copy_ctor_spec `{Σ : cpp_logic} `{component.module ⊧ σ} := [CHECK]
-    SPECIFY (mangled "Component(const Component&)") $ fun this =>
-      \arg{other} "other" other
-      \with (q : Qp) (m : model)
-      \prepost other |-> R q m
-      \post this |-> R 1 m.
+  (*The specifications of the component's methods*)
+  Definition method_spec1 := ...
+  Definition method_spec2 := ...
+  ...
+  Definition method_specM := ...
 End COMPONENT.
 ```
-To implement this interface in current Coq, one must (1) copy definitions (`model`
-and `component_copy_ctor_spec`) or (2) factor the interface into multiple module types.
+To implement this interface in current Coq, one must (1) copy definitions (`model`,
+ `method_spec1`, ..., `method_specN`) or (2) factor the interface into multiple module types.
+In both cases, the types of the properties `Property1 (R q m) ... PropertyN (R q m)` must be
+declared twice: in the module type and at the proof site.
 
 ### Copy Definitions
 
@@ -105,17 +119,13 @@ Module Component <: COMPONENT. (*Alternatively, opaque ascription `Component : C
   (*Copy the record*)
   Record model : Type := { ... }.
 
-  Definition R `{Σ : cpp_logic} {σ : genv} (q : Qp) (m : model) := ...
-  Lemma R_FracSplittable `{Σ : cpp_logic} {σ : genv} : FracSplittable_1 R.
-  Proof. ... Qed.
+  Definition R q m := ...
 
-  (*Copy the definition*)
-  Definition component_copy_ctor_spec `{Σ : cpp_logic} `{component.module ⊧ σ} := [CHECK]
-    SPECIFY (mangled "Component(const Component&)") $ fun this =>
-      \arg{other} "other" other
-      \with (q : Qp) (m : model)
-      \prepost other |-> R q m
-      \post this |-> R 1 m.
+  (*Copy the definitions*)
+  Definition method_spec1 := ...
+  Definition method_spec2 := ...
+  ...
+  Definition method_specM := ...
 End COMPONENT.
 ```
 
@@ -130,17 +140,18 @@ Alternatively, one can factor the interface into multiple module types:
 ```
 Module Type PREDS.
   Record model : Type := { ... }.
-  Parameter R : forall `{Σ : cpp_logic} {σ : genv} (q : Qp) (m : model), Rep.
-  Declare Instance R_FracSplittable `{Σ : cpp_logic} {σ : genv} : FracSplittable_1 R.
+  Parameter R : forall (q : Qp) (m : model), Rep.
+  Declare Instance R_Prop1 q m : Property1 (R q m).
+  Declare Instance R_Prop2 q m : Property2 (R q m).
+  ...
+  Declare Instance R_PropN q m : PropertyN (R q m).
 End PREDS.
 
 Module Type DEFINITIONS (Import P : PREDS).
-  Definition component_copy_ctor_spec `{Σ : cpp_logic} `{component.module ⊧ σ} := [CHECK]
-    SPECIFY (mangled "Component(const Component&)") $ fun this =>
-      \arg{other} "other" other
-      \with (q : Qp) (m : model)
-      \prepost other |-> R q m
-      \post this |-> R 1 m.
+  Definition method_spec1 := ...
+  Definition method_spec2 := ...
+  ...
+  Definition method_specM := ...
 End DEFINITIONS.
 
 Module Type OVERALL.
@@ -149,8 +160,14 @@ Module Type OVERALL.
 End OVERALL.
 
 Module Overall <: OVERALL.
-  Definition R `{Σ : cpp_logic} {σ : genv} (q : Qp) (m : model) := ...
-  #[global] Instance R_FracSplittable `{Σ : cpp_logic} {σ : genv} : FracSplittable_1 R.
+  Definition R q m := ...
+  (*Copy the statements of the properties*)
+  Lemma R_Prop1 q m : Property1 (R q m).
+  Proof. ... Qed.
+  Lemma R_Prop1 q m : Property1 (R q m).
+  Proof. ... Qed.
+  ...
+  Lemma R_PropN q m : Property1 (R q m).
   Proof. ... Qed.
 
   Include DEFINITIONS.
@@ -164,11 +181,15 @@ With this proposal, the implementation could be written simply:
 Module Component <: COMPONENT.
   Use model.
 
-  Provide Definition R `{Σ : cpp_logic} {σ : genv} (q : Qp) (m : model) := ...
-  #[global] Provide Instance R_FracSplittable : type_of "R_FracSplittable".
+  Provide Definition R q m := ...
+
+  #[global] Prove Instance R_Prop1. (*Opens `#[global] Instance R_Prop1 q m : Property1 (R q m).`*)
+  #[global] Prove Instance R_Prop2. (*Opens `#[global] Instance R_Prop2 q m : Property2 (R q m).`*)
+  ...
+  #[global] Prove Instance R_PropN. (*Opens `#[global] Instance R_PropN q m : PropertyN (R q m).`*)
   Proof. ... Qed.
 
-  Use component_copy_ctor_spec.
+  Use All From COMPONENT. (*Include all definitions (terms with bodies) from `COMPONENT` in the order declared in `COMPONENT`.*)
 End COMPONENT.
 ```
 This implementation avoids code duplication and the extra bureaucratic overhead of the
@@ -253,21 +274,31 @@ sense independently so could be separated in distinct files if desired.
 
 # Detailed design
 
-Explain how the problem is solved by the CEP, provide a mock up, examples.
+We propose three new vernacular commands:
 
-TODO: Detailed design.
+1. `Use` (id)+
 
-TODO: Address some of Jason's examples from https://github.com/coq/coq/issues/8317.
+In the context of a module implementation `ModuleName : ModuleTypeName`, include in lexical order the
+definitions of `(id)+` from `ModuleTypeName`. The definitions may be open wrt. parameters
+that appeared lexically before `id` in `ModuleTypeName`; substitute for these holes
+the definitions/parameters with those names from the module currently being defined (`ModuleName`).
+Fail if definitions are missing.
 
-# Drawbacks
+1a. `Use` (id)+ `From` ModuleTypeName
 
-Is the proposed change affecting any other component of the system? How?
+Like `Use` (id)+, but include the definitions from the explicit module type `ModuleTypeName`.
 
-# Alternatives
+1b. `Use` `All` `From` ModuleTypeName
 
-Yes, do the related works.  What do other systems do?
+`Use` all the definitions (inductives/records and terms with bodies but not axioms) from `ModuleTypeName`.
 
-# Unresolved questions
+2. `Provide` Definition x : ty := body.
+
+In the context of a module implementation `ModuleName : ModuleTypeName`,
+define `x : ty := body` but additionally check that `ty` unifies with the type assigned to `x`
+by `ModuleTypeName`, raising an error if not.
+
+# Related discussions
 
 * Related issue: https://github.com/coq/coq/issues/8317
 
