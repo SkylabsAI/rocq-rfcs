@@ -322,7 +322,7 @@ Like `Prove`, but open an instance proof instead of a lemma.
 # Related discussions
 
 In this related issue: https://github.com/coq/coq/issues/8317, Jason Gross asks about the behavior
-of a `Use-like feature in the context of multiple module type ascriptions:
+of a `Use`-like feature in the context of multiple module type ascriptions:
 ```
 Definition mynat := nat.
 Module Type MOD1.
