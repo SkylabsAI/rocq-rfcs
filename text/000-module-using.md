@@ -329,5 +329,3 @@ Like `Prove`, but open an instance proof instead of a lemma.
 
 * Other discussion:
   * https://github.com/mit-plv/bedrock2/commit/20d5fac26f#r29468057
-
-Questions about the design that could not find an answer.
