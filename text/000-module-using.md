@@ -295,6 +295,15 @@ that appeared lexically before `id` in `ModuleTypeName`; substitute for these ho
 the definitions/parameters with those names from the module currently being defined (`ModuleName`).
 Fail if definitions are missing.
 
+In the case of multiple module type ascriptions:
+```
+Module M <: M1 <: M2.
+  Fail Use x.
+End M.
+```
+there may be multiple syntactically distinct definitions of `x` in scope. In this case, `Use x` fails.
+Users can disambiguate using the `Use (id)+ From ModuleTypeName` syntax.
+
 &nbsp;&nbsp;&nbsp;1a. `Use` (id)+ `From` ModuleTypeName
 
 Like `Use` (id)+, but include the definitions from the explicit module type `ModuleTypeName`.
