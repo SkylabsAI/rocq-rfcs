@@ -317,7 +317,7 @@ in `ModuleTypeName`.
 
 &nbsp;&nbsp;&nbsp;3a. `Prove` `Instance` id.
 
-Like `Prove`, but open an instance declaration instead of a lemma.
+Like `Prove`, but open an instance proof instead of a lemma.
 
 # Related discussions
 
