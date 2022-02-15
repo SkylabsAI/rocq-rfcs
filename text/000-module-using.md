@@ -138,8 +138,9 @@ Alternatively, one can factor the interface into multiple module types:
 3. Module type `OVERALL`, corresponding to `COMPONENT` above.
 
 ```
+Record model : Type := { ... }.
+
 Module Type PREDS.
-  Record model : Type := { ... }.
   Parameter R : forall (q : Qp) (m : model), Rep.
   Declare Instance R_Prop1 q m : Property1 (R q m).
   Declare Instance R_Prop2 q m : Property2 (R q m).
