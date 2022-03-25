@@ -1,0 +1,198 @@
+- Title: Instantiating Axioms
+
+- Drivers: David Swasey, Paolo Giarrusso, Gregory Malecha
+
+# Summary
+
+Coq provides several mechanisms for declaring assumptions at the top-level, but
+no way to means to close these assumptions after the fact. This provides a
+simple compilation model, but limits the modularity available to Coq users. This
+proposal aims to address this limitation by providing a syntax to instantiate
+assumptions of proofs. Rather than viewing assumptions as terminals, it treats
+them as holes that can be instantiated later on. This is akin to `extern`
+definitions in C.
+
+# Proposed Semantics
+
+Coq provides the following mechanisms to declare axioms:
+
+- `Parameter` (also `Axiom`) declares an opaque term with no computational
+  content.
+- `Declare Module m : M` declares a module `m` that satisfies the module type
+  `M` with no additional computational content.
+
+The proposal introduces several commands that it "namespaces" under the generic
+command prefix `Instantiate`.
+
+## New Commands
+
+This proposal comes with two commands that are very related, but largely
+orthogonal. An ultimate design should consider both, but they do not need to be
+implemented at the same time.
+
+### Instantiating an Axiom
+
+A new command, `Instantiate Parameter`, can be used to instantiate a top-level
+axiom declared with `Parameter` (or `Axiom`).
+
+```coq
+Axiom foo : nat.
+
+(* [foo] is treated as an axiom *)
+
+Definition foo_impl : nat := 3.
+Instantiate Parameter foo := foo_impl.
+
+(* [foo] is treated as [foo := foo_impl] *)
+```
+
+QUESTION:
+There are several choices for the semantics here to appease the extra-logical system.
+1. Should the command unfold the definition, i.e. after the instantiation, `foo`
+   should unfold *directly* to `3` rather than first to `foo_impl` and then to `3`.
+2. Should the command support terms directly, i.e. `Instantiate Parameter foo := 3.`
+   Doing this is incompatible with 1, but could be achieved through
+   `Instantiate Parameter foo := Eval red in foo_impl`.
+
+### Instantiating a Module
+
+A new command, `Instantiate Module`, can be used to instantiate a module
+declared with `Declare Module`.
+
+```coq
+Module Type A_NUM.
+  Parameter foo : nat.
+  Axiom foo_non_zero : foo <> 0.
+End A_NUM.
+
+Declare Module a_num : A_NUM.
+
+(* [a_num.foo] has no computational content *)
+
+Module use_1 <: A_NUM.
+  Definition foo : nat := 1.
+  Theorem foo_non_zero : foo <> 0.
+  Proof. lia. Qed.
+End use_1.
+
+Instantiate Module a_num := use_1.
+
+(* [a_num.foo] is treated as [a_num.foo := 1] *)
+```
+
+## Requirements
+
+Since `Instantiate Parameter` and `Instantiate Module` introduce global side
+effects into the system, they come with several important requirements to ensure
+logical soundness.
+
+### Acyclicity
+
+It is necessary to check the acyclicity of definitions when instantiating an axiom.
+Consider the following:
+
+```coq
+Parameter infinity : nat.
+
+Fail Instantiate Parameter infinity := infinity + 1.
+```
+
+This instantiation requires constructing an infite natural number which is not
+sound. The requirement of acyclicity much be checked in a deep way, i.e.
+
+```coq
+Parameter a_num : nat.
+
+Definition foo (n : nat) : nat := n + a_num.
+
+Fail Instantiate Parameter a_num := foo 1.
+```
+
+### Multiple Instantiate Parameter
+
+Parameters are meant to be instantiate-once definitions, i.e. once a parameter
+has been instantiated, it can not be instantiated again.
+
+```coq
+Parameter foo : nat.
+
+Instantiate Parameter foo := 3.
+Fail Instantiate Parameter foo := 4.
+```
+
+#### Possible Relaxations
+
+There are several possible relaxations of this requirements that
+preserve logical soundness but some add extra-logical coherence questions.
+
+- If compatible is defined as "syntactically equal" logical soundness is
+  retained and extra-logical coherence is retained, but some might argue that
+  this is still somewhat awkward. Concretely, this would allow the following:
+  
+  ```coq
+  Parameter foo : nat.
+  Instantiate Parameter foo := 3.
+  Instantiate Parameter foo := 3. (* could succeed *)
+  ```
+  
+  We do not believe that this is a crucial feature, so conservatively, this
+  proposal suggests to forbid this but leave the (backwards compatible change) a
+  possibility in a subsequent version.
+  
+- If compatible is takend to be "definitionally equal" (aka "convertible"),
+  logical soundness is retained, but extra-logical coherence is questionable.
+  Consider the following:
+  
+  ```coq
+  Parameter foo : nat.
+  Definition three : nat := 3.
+  Definition three_sealed : nat := 3.
+  Hint Opaque three_sealed.
+  Instantiate Parameter foo := three.
+  Instantiate Parameter foo := three_sealed. (* *could* succeed *)
+  ```
+  
+  In this case, the second instantiation is justified by the logic as being a
+  no-op, but the meta system (e.g. tactics) can distinguish the two terms.
+  Therefore, we propose *not* supporting this.
+
+### Universes
+
+Instantiating a term requires merging the corresponding universes. For universe
+polymorphic terms, we note that the universe quantification order must match *on
+the nose*, i.e. the same number of universes in the same order. Further, the
+universe constraints of the implmentation must be implied by the universe
+constraints of the definition (this likely requires users to write constraint
+annotations explicitly).
+
+
+# Extra-logial considerations
+
+While the logic provides for a great deal of flexibility, this feature
+introduces a litany of extra-logical questions to consider carefully.
+
+## As Aliases?
+
+The natural semantics seems to be aliases; however, there are some implications
+of it. In particular,
+- if `a := b` then `a` and `b` must unify *syntactically*, e.g. in `Ltac match`
+  and `Hint Extern`. There could be performance ramifications to this because
+  because the failed pointer equality needs to fall back to a (slightly?) more
+  expensive instantiation check. This is a *very* common hit.
+- to get the right behavior, plugins would need to understand this feature and
+  avoid using `=` for types such as global reference.
+- This also means that certain pre-computed information can be invalidated by
+  instantiations. For example, a canonical structure may no longer be canonical.
+
+## As Definitions?
+
+The examples above using `Instantiate Parameter` rely on the ability to
+instantiate a parameter directly with a term. This is convenient, but also
+introduces more work. For example, commands about `Hint Opaque` must be able to
+applied to instantiated axioms.
+
+# Implementation Notes
+
+An implementation *must* track a global graph of all declarations and their
+dependencies. It is logical to re-use the data structure underlying the universe
+graph to implement this.
