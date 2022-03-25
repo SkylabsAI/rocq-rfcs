@@ -5,7 +5,7 @@
 # Summary
 
 Coq provides several mechanisms for declaring assumptions at the top-level, but
-no way to means to close these assumptions after the fact. This provides a
+no means to close these assumptions after the fact. This provides a
 simple compilation model, but limits the modularity available to Coq users. This
 proposal aims to address this limitation by providing a syntax to instantiate
 assumptions of proofs. Rather than viewing assumptions as terminals, it treats
