@@ -53,6 +53,7 @@ There are several choices for the semantics here to appease the extra-logical sy
 2. Should the command support terms directly, i.e. `Instantiate Parameter foo := 3.`
    Doing this is incompatible with 1, but could be achieved through
    `Instantiate Parameter foo := Eval red in foo_impl`.
+3. Or should the command just produce a `Qed`-like opaque definition, like `Instantiate Module`?
 
 ### Instantiating a Module
 
