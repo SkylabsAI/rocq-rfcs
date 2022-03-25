@@ -46,6 +46,15 @@ Instantiate Parameter foo := foo_impl.
 (* [foo] is treated as [foo := foo_impl] *)
 ```
 
+It seems crucial that the instantiation provides a *definitional equality*.
+
+**Strawman argument**: There may be concerns with the meta-theory here, but I'm
+not certain. Consider `X` and `Y` as Gallina terms.
+- If `X` knows about `Y`'s implementation, and `Y` uses the definitional
+  equality, then `X` must also know about the definitional equality.
+- If `X` does not know about `Y`s implementation, then it doesn't matter if `Y`
+  uses the definitional equality or not.
+
 QUESTION:
 There are several choices for the semantics here to appease the extra-logical system.
 1. Should the command unfold the definition, i.e. after the instantiation, `foo`
@@ -121,7 +130,7 @@ Instantiate Parameter foo := 3.
 Fail Instantiate Parameter foo := 4.
 ```
 
-#### Possible Relaxations
+#### Possible Alternatives
 
 There are several possible relaxations of this requirements that
 preserve logical soundness but some add extra-logical coherence questions.
@@ -156,6 +165,24 @@ preserve logical soundness but some add extra-logical coherence questions.
   In this case, the second instantiation is justified by the logic as being a
   no-op, but the meta system (e.g. tactics) can distinguish the two terms.
   Therefore, we propose *not* supporting this.
+
+- Unification-based instantiation
+
+  Consider the following:
+  ```coq
+  Declare Module m1 : M.
+  Declare Module m2 : M.
+  Instantiate Module m1 := m2.
+  Fail Instantiate Module m1 := m_impl.
+  (* ^^ could succeed and act like [Instantiate Module m2 := m_impl]. *)
+  ```
+  
+  In this case, self-instantiation might not be an error, e.g.
+  
+  ```coq
+  Instantiate Module m1 := m1.
+  (* acts like a no-op, [m1] is not instantiated *)
+  ```
 
 ### Universes
 
