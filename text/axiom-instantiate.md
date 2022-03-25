@@ -90,6 +90,43 @@ Instantiate Module a_num := use_1.
 (* [a_num.foo] is treated as [a_num.foo := 1] *)
 ```
 
+Because modules wrap up multiple components (and module types potentially hide
+components), we are forced to answer an additional question which can be seen
+with the following example:
+
+```coq
+Module Type FOO.
+  Parameter foo : nat.
+End FOO.
+Declare Module foo : FOO.
+
+Module foo_impl <: FOO.
+  Definition bar : nat := 3.
+  Definition foo : nat := bar.
+  Theorem foo_non_zero : foo <> 0.
+  Proof. compute. lia. Qed.
+End foo_impl.
+
+Instantiate Module foo := foo_impl.
+
+Fail Check foo.foo_non_zero.
+```
+
+Since `foo` is declared with an opaque ascription (the only kind of ascription
+permitted by `Declare Module`), components of `foo_impl` that are not exposed by
+the `FOO` module type are not available through `foo`. This causes the `Check
+foo.foo_non_zero` to fail, similarly to `Check foo.bar`.
+
+We note that computation can still expose these implementation details, e.g.
+
+```coq
+Eval cbv beta iota zeta delta - [ foo_impl.bar ] in foo.foo.
+(* = foo_impl.bar *)
+```
+
+However, if this line were run before the `Instantiate Module` line, the term
+`foo.foo` would be a neutral form (as is the case in Coq now).
+
 ## Requirements
 
 Since `Instantiate Parameter` and `Instantiate Module` introduce global side
@@ -138,21 +175,21 @@ preserve logical soundness but some add extra-logical coherence questions.
 - If compatible is defined as "syntactically equal" logical soundness is
   retained and extra-logical coherence is retained, but some might argue that
   this is still somewhat awkward. Concretely, this would allow the following:
-  
+
   ```coq
   Parameter foo : nat.
   Instantiate Parameter foo := 3.
   Instantiate Parameter foo := 3. (* could succeed *)
   ```
-  
+
   We do not believe that this is a crucial feature, so conservatively, this
   proposal suggests to forbid this but leave the (backwards compatible change) a
   possibility in a subsequent version.
-  
+
 - If compatible is takend to be "definitionally equal" (aka "convertible"),
   logical soundness is retained, but extra-logical coherence is questionable.
   Consider the following:
-  
+
   ```coq
   Parameter foo : nat.
   Definition three : nat := 3.
@@ -161,7 +198,7 @@ preserve logical soundness but some add extra-logical coherence questions.
   Instantiate Parameter foo := three.
   Instantiate Parameter foo := three_sealed. (* *could* succeed *)
   ```
-  
+
   In this case, the second instantiation is justified by the logic as being a
   no-op, but the meta system (e.g. tactics) can distinguish the two terms.
   Therefore, we propose *not* supporting this.
@@ -176,9 +213,9 @@ preserve logical soundness but some add extra-logical coherence questions.
   Fail Instantiate Module m1 := m_impl.
   (* ^^ could succeed and act like [Instantiate Module m2 := m_impl]. *)
   ```
-  
+
   In this case, self-instantiation might not be an error, e.g.
-  
+
   ```coq
   Instantiate Module m1 := m1.
   (* acts like a no-op, [m1] is not instantiated *)
@@ -211,6 +248,27 @@ of it. In particular,
   avoid using `=` for types such as global reference.
 - This also means that certain pre-computed information can be invalidated by
   instantiations. For example, a canonical structure may no longer be canonical.
+- When the produced thing is an alias, there is really only 1 thing. This means
+  that clients that have the implementation in scope *can not* get access to the
+  original interface. This can be worked around by declaring another interface.
+
+  ```coq
+  Declare Module m : M.
+  Module m_impl <: M. (* ... *) End m_impl.
+
+  Instantiate Module m := m_impl.
+
+  (* [m] now behaves exactly like [m_impl] *)
+
+  Declare Module m2 : M.
+
+  (* [m2] works opaquely *)
+
+  Instantiate Module m2 := m.
+  ```
+
+
+  except by declaring another term, and then instantiating it, e.g)
 
 ## As Definitions?
 
