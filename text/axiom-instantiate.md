@@ -22,7 +22,19 @@ Coq provides the following mechanisms to declare axioms:
   `M` with no additional computational content.
 
 The proposal introduces several commands that it "namespaces" under the generic
-command prefix `Instantiate`.
+command prefix `Instantiate` that allow the user to fill these holes in the proof.
+
+NOTE These commands are both imperative and *highly global* changing and it is
+important that they inter-operate with the Coq system correctly on all levels, i.e.
+
+1. They can not be used to compromise logical soundness
+2. They need to behave well with tactics which requires being precise about the
+   *syntactic* (as opposed to mearly semantic) equalities that are introduced in
+   the system and where.
+3. In addition, annotations such as implicit arguments, scopes, etc need to be
+   considered because unifying two definitions might (depending on particular
+   answers) require merging or replacing some of this information in somewhat
+   ad-hoc ways.
 
 ## New Commands
 
