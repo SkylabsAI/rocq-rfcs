@@ -339,6 +339,63 @@ get the different behaviors, e.g. with respect to opacity, of the definition
 option "No Definitional Equality" described in the previous section does *not*
 support this pattern of use.
 
+
+# Comparison to Functors
+
+Coq currently provides a means of achieving this sort of thing using functors.
+For example,
+
+```coq
+Module using_foo (Import foo : FOO).
+  (* construct a definition using [foo] *)
+End using_foo.
+
+Module foo <: FOO.
+  (* implement [FOO] *)
+End foo.
+
+(* instantiate the "axiom" *)
+Import Module derived := using_foo foo.
+```
+
+While workable *in theory* following this pattern pedantically is syntactically
+*very* heavy weight, especially when there might be multiple levels of
+dependencies in which case are forced to either: 1. deeply functorize
+everything; or 2. bundle and use sharing constraints to express equalities.
+Neither solution is pleasant in practice.
+
+However, one mathematical benefits to using functors is that they are relative.
+1. Functors are relative which enables them to be instantiated multiple times.
+   On the other hand `Declare Module` (and therefore `Instantiate`) rely on
+   definite references. In practice, this works well for most software stacks,
+   but it is worth noting that with software the operating system generally
+   serves as another level of linking, i.e. two different binaries can define
+   the same symbol to be completely different things without compromising the
+   integrity of the overall system. This is harder to achieve in math because
+   mathematics does not have process boundaries. For example, verifying a
+   property of two applications running together could require performing
+   extra-logical surgery on .vo files in order to use the proofs together.
+2. In addition, cognitively, the functional paradigm is simple because it avoids
+   the need to answer certain difficult questions posed earlier in this
+   document, e.g. does instantiation produce a syntactic equality, a semantic
+   equality, or no equality at all?
+
+Some benefits of the definite reference approach include:
+1. A direct semantics for mutually recursive "linking". For example, the
+   acyclicity check enables factoring code in a more flexible way and stitching
+   it together after-the-fact. For example, given the dependency graph `A -> B
+   -> C -> D`, definite references allow writing `A` and `C` in one file with a
+   `Parameter` for `B` and similarly for `B` and `D` to be implemented in
+   another file with `A` and `C` as parameters. The two files can then be
+   stitched together to make a single closed theory.
+2. The acyclicity check relaxes some of the linear ordering requirements of Coq
+   definitions. This paves the way towards *the potential* to support mutually
+   recursive top-level definitions simply by "forward declaring" each definition
+   and then instantiating each one in whatever order is convenient. A stumbling
+   block in this approach is introduced by the imperative nature of other Coq
+   commands, e.g. that introduce hints and tactics.
+
+
 # Implementation Notes
 
 An implementation *must* track a global graph of all declarations and their
