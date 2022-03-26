@@ -70,11 +70,11 @@ not certain. Consider `X` and `Y` as Gallina terms.
 QUESTION:
 There are several choices for the semantics here to appease the extra-logical system.
 1. Should the command unfold the definition, i.e. after the instantiation, `foo`
-   should unfold *directly* to `3` rather than first to `foo_impl` and then to `3`.
+   should unfold *directly* to `3` rather than first to `foo_impl` and then to `3`?
 2. Should the command support terms directly, i.e. `Instantiate Parameter foo := 3.`
    Doing this is incompatible with 1, but could be achieved through
    `Instantiate Parameter foo := Eval red in foo_impl`.
-3. Or should the command just produce a `Qed`-like opaque definition, like `Instantiate Module`?
+3. Or should the command just produce a `Qed`-like opaque definition?
 
 ### Instantiating a Module
 
