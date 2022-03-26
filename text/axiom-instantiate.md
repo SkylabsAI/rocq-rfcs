@@ -24,8 +24,26 @@ Coq provides the following mechanisms to declare axioms:
 The proposal introduces several commands that it "namespaces" under the generic
 command prefix `Instantiate` that allow the user to fill these holes in the proof.
 
+## Semantics (Logical & Extra-logical)
+
+Before presenting the more mundane notion of concrete syntax, we consider the
+semantics in the abstract. Consider an operation, `instantiate(axiom, value)`
+that says that `value` is the (a?) definition for the axiom named `axiom`.
+
+There are several options for how this command could impact the system:
+
+1. It could introduce a *syntactic* equality between `axiom` and `value`. After
+   the command runs, `axiom` would be similar to a `Notation` for its
+   instantiation.
+2. It could introduce a *definitional* equality between `axiom` and `value`.
+   That is, the command changes `Parameter axiom` to `Definition axiom := value`.
+3. It could have *no logical effect*, but only an extra-logical effect. For
+   example, for the purpose of commands such as `Print Assumptions` and
+   `Extraction`.
+
 NOTE These commands are both imperative and *highly global* changing and it is
-important that they inter-operate with the Coq system correctly on all levels, i.e.
+important that they inter-operate with the Coq system correctly on all levels,
+i.e.
 
 1. They can not be used to compromise logical soundness
 2. They need to behave well with tactics which requires being precise about the
@@ -36,11 +54,13 @@ important that they inter-operate with the Coq system correctly on all levels, i
    answers) require merging or replacing some of this information in somewhat
    ad-hoc ways.
 
+
 ## New Commands
 
 This proposal comes with two commands that are very related, but largely
 orthogonal. An ultimate design should consider both, but they do not need to be
 implemented at the same time.
+
 
 ### Instantiating an Axiom
 
