@@ -289,6 +289,56 @@ instantiate a parameter directly with a term. This is convenient, but also
 introduces more work. For example, commands about `Hint Opaque` must be able to
 applied to instantiated axioms.
 
+## No Definitional Equality
+
+Yet another alternative is to introduce no definitional equality between the
+axiom and its instantiation. In this case, the connection is purely
+extra-logical, e.g. used for extraction or when printing assumptions. A benefit
+to this choice is that it avoids the (potentially spooky) mutatation at the cost
+of some convenience and some usability (see the next section).
+
+## Benefits and Patterns
+
+One pattern that `Instantiate` enables is the ability to provide multiple
+interfaces to the same module. Consider the following:
+
+```coq
+(* interface.v *)
+Module Type T0.
+  Parameter foo : nat.
+End T0.
+Module Type T1 <: T0. (* [T1] extends [T0] *)
+  Definition foo : nat := 1.
+End T1.
+Module Type T2 <: T0.
+  Parameter foo : nat.
+  Axiom foo_even : Even foo.
+End T2.
+
+Declare Module t0 : T0.
+Declare Module t1 : T1.
+Declare Module t2 : T2.
+
+(* impl.v *)
+Module t.
+  Definition foo := 1.
+  Theorem foo_even : Even foo.
+  Proof. (* ... *) Qed.
+End t.
+
+Instantiate Module t0 := t.
+Instantiate Module t1 := t.
+Instantiate Module t2 := t.
+```
+
+In this approach, clients can choose at what level they want to interface with
+the implementation by programming against `t0`, `t1`, and `t2`. When programming
+against the interface (assuming that you have not `Require`d `impl.v`) you will
+get the different behaviors, e.g. with respect to opacity, of the definition
+`foo` corresponding to how it is defined in the `Module Type`. Note that the
+option "No Definitional Equality" described in the previous section does *not*
+support this pattern of use.
+
 # Implementation Notes
 
 An implementation *must* track a global graph of all declarations and their
