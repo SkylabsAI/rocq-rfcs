@@ -1,6 +1,6 @@
 - Title: Instantiating Axioms
 
-- Drivers: David Swasey, Paolo Giarrusso, Gregory Malecha
+- Drivers: Gregory Malecha, ?
 
 # Summary
 
@@ -12,6 +12,9 @@ assumptions of proofs. Rather than viewing assumptions as terminals, it treats
 them as holes that can be instantiated later on. This is akin to `extern`
 definitions in C.
 
+The ideas here are derived from a discussion on CEP62 and @gares's proposal
+here: [coq-defunctor](https://github.com/gares/coq-defunctor)
+
 # Proposed Semantics
 
 Coq provides the following mechanisms to declare axioms:
@@ -22,7 +25,9 @@ Coq provides the following mechanisms to declare axioms:
   `M` with no additional computational content.
 
 The proposal introduces several commands that it "namespaces" under the generic
-command prefix `Instantiate` that allow the user to fill these holes in the proof.
+command prefix `Instantiate` that allow the user to fill these holes in the
+proof. This avoids funtorization (which is infectous) and provides something
+similar to C-style (recursive) linking.
 
 ## Semantics (Logical & Extra-logical)
 
@@ -37,13 +42,16 @@ There are several options for how this command could impact the system:
    instantiation.
 2. It could introduce a *definitional* equality between `axiom` and `value`.
    That is, the command changes `Parameter axiom` to `Definition axiom := value`.
-3. It could have *no logical effect*, but only an extra-logical effect. For
+3. It could introduce a *provable* equality axiom, i.e. `Axiom axiom_is_value :
+   axiom = value`. There is some infinite regress here, but this axiom would
+   probably *not* be instantiatable.
+4. It could have *no logical effect*, but only an extra-logical effect. For
    example, for the purpose of commands such as `Print Assumptions` and
    `Extraction`.
 
-NOTE These commands are both imperative and *highly global* changing and it is
-important that they inter-operate with the Coq system correctly on all levels,
-i.e.
+NOTE This proposal is both an imperative and *highly global* change to the
+system and it is important that it inter-operates with the Coq system correctly
+on all levels, i.e.
 
 1. They can not be used to compromise logical soundness
 2. They need to behave well with tactics which requires being precise about the
@@ -54,13 +62,11 @@ i.e.
    answers) require merging or replacing some of this information in somewhat
    ad-hoc ways.
 
-
 ## New Commands
 
 This proposal comes with two commands that are very related, but largely
 orthogonal. An ultimate design should consider both, but they do not need to be
-implemented at the same time.
-
+implemented at the same time (or both be implemented at all).
 
 ### Instantiating an Axiom
 
@@ -74,27 +80,9 @@ Axiom foo : nat.
 
 Definition foo_impl : nat := 3.
 Instantiate Parameter foo := foo_impl.
-
-(* [foo] is treated as [foo := foo_impl] *)
+(* imperatively runs [instantiate(foo, foo_impl)], see above
+   discussion on the possibilities for what this could mean. *)
 ```
-
-It seems crucial that the instantiation provides a *definitional equality*.
-
-**Strawman argument**: There may be concerns with the meta-theory here, but I'm
-not certain. Consider `X` and `Y` as Gallina terms.
-- If `X` knows about `Y`'s implementation, and `Y` uses the definitional
-  equality, then `X` must also know about the definitional equality.
-- If `X` does not know about `Y`s implementation, then it doesn't matter if `Y`
-  uses the definitional equality or not.
-
-QUESTION:
-There are several choices for the semantics here to appease the extra-logical system.
-1. Should the command unfold the definition, i.e. after the instantiation, `foo`
-   should unfold *directly* to `3` rather than first to `foo_impl` and then to `3`?
-2. Should the command support terms directly, i.e. `Instantiate Parameter foo := 3.`
-   Doing this is incompatible with 1, but could be achieved through
-   `Instantiate Parameter foo := Eval red in foo_impl`.
-3. Or should the command just produce a `Qed`-like opaque definition?
 
 ### Instantiating a Module
 
@@ -119,7 +107,8 @@ End use_1.
 
 Instantiate Module a_num := use_1.
 
-(* [a_num.foo] is treated as [a_num.foo := 1] *)
+(* imperatively runs [instantiate(a_num, use_1)], see the above
+   discussion on the possibilities for what this could mean. *)
 ```
 
 Because modules wrap up multiple components (and module types potentially hide
@@ -147,9 +136,12 @@ Fail Check foo.foo_non_zero.
 Since `foo` is declared with an opaque ascription (the only kind of ascription
 permitted by `Declare Module`), components of `foo_impl` that are not exposed by
 the `FOO` module type are not available through `foo`. This causes the `Check
-foo.foo_non_zero` to fail, similarly to `Check foo.bar`.
+foo.foo_non_zero` to fail, similarly to `Check foo.bar`. Note, this is even
+desireable if we opt for a syntactic equality.
 
-We note that computation can still expose these implementation details, e.g.
+
+If we opt for a definitional equality (or stronger), note that computation can
+still expose these implementation details, e.g.
 
 ```coq
 Eval cbv beta iota zeta delta - [ foo_impl.bar ] in foo.foo.
@@ -187,6 +179,9 @@ Definition foo (n : nat) : nat := n + a_num.
 Fail Instantiate Parameter a_num := foo 1.
 ```
 
+The same acyclicity (through visible and invisible definitions) is necessary to
+check for `Instantiate Module`.
+
 ### Multiple Instantiate Parameter
 
 Parameters are meant to be instantiate-once definitions, i.e. once a parameter
@@ -218,7 +213,7 @@ preserve logical soundness but some add extra-logical coherence questions.
   proposal suggests to forbid this but leave the (backwards compatible change) a
   possibility in a subsequent version.
 
-- If compatible is takend to be "definitionally equal" (aka "convertible"),
+- If compatible is taken to be "definitionally equal" (aka "convertible"),
   logical soundness is retained, but extra-logical coherence is questionable.
   Consider the following:
 
@@ -268,56 +263,10 @@ annotations explicitly).
 While the logic provides for a great deal of flexibility, this feature
 introduces a litany of extra-logical questions to consider carefully.
 
-## As Aliases?
-
-The natural semantics seems to be aliases; however, there are some implications
-of it. In particular,
-- if `a := b` then `a` and `b` must unify *syntactically*, e.g. in `Ltac match`
-  and `Hint Extern`. There could be performance ramifications to this because
-  because the failed pointer equality needs to fall back to a (slightly?) more
-  expensive instantiation check. This is a *very* common hit.
-- to get the right behavior, plugins would need to understand this feature and
-  avoid using `=` for types such as global reference.
-- This also means that certain pre-computed information can be invalidated by
-  instantiations. For example, a canonical structure may no longer be canonical.
-- When the produced thing is an alias, there is really only 1 thing. This means
-  that clients that have the implementation in scope *can not* get access to the
-  original interface. This can be worked around by declaring another interface.
-
-  ```coq
-  Declare Module m : M.
-  Module m_impl <: M. (* ... *) End m_impl.
-
-  Instantiate Module m := m_impl.
-
-  (* [m] now behaves exactly like [m_impl] *)
-
-  Declare Module m2 : M.
-
-  (* [m2] works opaquely *)
-
-  Instantiate Module m2 := m.
-  ```
-
-
-  except by declaring another term, and then instantiating it, e.g)
-
-## As Definitions?
-
-The examples above using `Instantiate Parameter` rely on the ability to
-instantiate a parameter directly with a term. This is convenient, but also
-introduces more work. For example, commands about `Hint Opaque` must be able to
-applied to instantiated axioms.
-
-## No Definitional Equality
-
-Yet another alternative is to introduce no definitional equality between the
-axiom and its instantiation. In this case, the connection is purely
-extra-logical, e.g. used for extraction or when printing assumptions. A benefit
-to this choice is that it avoids the (potentially spooky) mutatation at the cost
-of some convenience and some usability (see the next section).
-
 ## Benefits and Patterns
+
+As noted above, see [coq-defunctor](https://github.com/gares/coq-defunctor) for
+another example over multiple files.
 
 One pattern that `Instantiate` enables is the ability to provide multiple
 interfaces to the same module. Consider the following:
@@ -359,6 +308,36 @@ get the different behaviors, e.g. with respect to opacity, of the definition
 option "No Definitional Equality" described in the previous section does *not*
 support this pattern of use.
 
+## Implications for Extraction
+
+Currently, Coq provides extraction to several programming languages including
+Ocaml and Haskell; however, `Instantiate` commands can be used to construct
+cyclic programs that may be difficult to represent in these languages, e.g.
+especially with `Recursive Extraction Library`. Take for example the following
+program:
+
+```coq
+(* x.v *)
+Parameter x : nat.
+
+Definition foo : nat := 3.
+
+(* y.v *)
+Require Import x.
+Parameter y : nat.
+
+Definition bar := foo.
+
+(* xy.v *)
+Require Import x.
+Require Import y.
+Instantiate Parameter x := y.
+Instantiate Parameter y := bar.
+```
+
+There is no *local* way to construct 3 separate Ocaml files corresponding to the
+modules here that would correspond to the above program because the dependency
+graph is recursive: `y.y <- x.x` and `x.foo <- y.bar`.
 
 # Comparison to Functors
 
@@ -384,7 +363,8 @@ dependencies in which case are forced to either: 1. deeply functorize
 everything; or 2. bundle and use sharing constraints to express equalities.
 Neither solution is pleasant in practice.
 
-However, one mathematical benefits to using functors is that they are relative.
+## Some Benefits of Functors
+
 1. Functors are relative which enables them to be instantiated multiple times.
    On the other hand `Declare Module` (and therefore `Instantiate`) rely on
    definite references. In practice, this works well for most software stacks,
@@ -400,7 +380,8 @@ However, one mathematical benefits to using functors is that they are relative.
    document, e.g. does instantiation produce a syntactic equality, a semantic
    equality, or no equality at all?
 
-Some benefits of the definite reference approach include:
+## Some Benefits of Direct References & Instantiation
+
 1. A direct semantics for mutually recursive "linking". For example, the
    acyclicity check enables factoring code in a more flexible way and stitching
    it together after-the-fact. For example, given the dependency graph `A -> B
@@ -414,7 +395,6 @@ Some benefits of the definite reference approach include:
    and then instantiating each one in whatever order is convenient. A stumbling
    block in this approach is introduced by the imperative nature of other Coq
    commands, e.g. that introduce hints and tactics.
-
 
 # Implementation Notes
 
