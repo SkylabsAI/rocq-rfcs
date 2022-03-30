@@ -182,6 +182,17 @@ Fail Instantiate Parameter a_num := foo 1.
 The same acyclicity (through visible and invisible definitions) is necessary to
 check for `Instantiate Module`.
 
+### Instantiation with Unnamed Terms
+
+The current version of this CEP leaves open the question of whether axioms (and
+modules) should be instantiatable with expressions (functor applications) rather
+than simply names.
+
+This seems *at least* difficult to support in the module case because functor
+applications could have extra names that are hidden from the implementation and
+therefore would not have any name. Providing syntactic sugar for generating an
+module name could be possible, but is not viewed as a high priority.
+
 ### Multiple Instantiate Parameter
 
 Parameters are meant to be instantiate-once definitions, i.e. once a parameter
