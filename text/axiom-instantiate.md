@@ -33,7 +33,8 @@ similar to C-style (recursive) linking.
 
 Before presenting the more mundane notion of concrete syntax, we consider the
 semantics in the abstract. Consider an operation, `instantiate(axiom, value)`
-that says that `value` is the (a?) definition for the axiom named `axiom`.
+that says that `value` is the (a?) definition for the axiom (or module) named
+`axiom`.
 
 There are several options for how this command could impact the system:
 
@@ -59,7 +60,7 @@ on all levels, i.e.
    the system and where.
 3. In addition, annotations such as implicit arguments, scopes, etc need to be
    considered because unifying two definitions might (depending on particular
-   answers) require merging or replacing some of this information in somewhat
+   choices) require merging or replacing some of this information in somewhat
    ad-hoc ways.
 
 ## New Commands
@@ -288,7 +289,7 @@ Module Type T0.
   Parameter foo : nat.
 End T0.
 Module Type T1 <: T0. (* [T1] extends [T0] *)
-  Definition foo : nat := 1.
+  Definition foo : nat := 2.
 End T1.
 Module Type T2 <: T0.
   Parameter foo : nat.
@@ -301,7 +302,7 @@ Declare Module t2 : T2.
 
 (* impl.v *)
 Module t.
-  Definition foo := 1.
+  Definition foo := 2.
   Theorem foo_even : Even foo.
   Proof. (* ... *) Qed.
 End t.
